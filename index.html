@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Marge JSON - Fixed</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+  <style>
+ body { font-family: Arial, sans-serif; margin:0; background:#f4f6f9; }
+  .navbar { display:flex; background:#2c3e50; padding:8px 0; }
+  .navbar a { flex:1; text-align:center; color:#ecf0f1; text-decoration:none; padding:10px 0; cursor:pointer; }
+  .navbar a.active { background:#1abc9c; color:#062b26; font-weight:600; border-radius:4px; }
+  .container { padding:18px; }
+  h2 { margin:6px 0 12px 0; color:#2c3e50; }
+
+  .panel { background:#fff; padding:12px; border-radius:6px; margin-bottom:12px; box-shadow:0 1px 3px rgba(0,0,0,0.08); position:relative; }
+  .panel .btn { padding:6px 10px; margin-right:6px; border:none; border-radius:4px; cursor:pointer; }
+  .btn-primary { background:#3498db; color:#fff; }
+  .btn-success { background:#2ecc71; color:#fff; }
+  .btn-info { background:#2980b9; color:#fff; }
+  .btn-outline { background:transparent; border:1px solid #ccc; color:#333; }
+
+  table { width:100%; border-collapse:collapse; margin-top:10px; background:#fff; }
+  th, td { padding:7px; border:1px solid #ddd; font-size:13px; }
+  th { background:#2c3e50; color:#fff; text-align:left; }
+  tr:nth-child(even) { background:#fbfdff; }
+  .num { text-align:right; font-variant-numeric: tabular-nums; } /* numeric right align */
+
+  /* small controls layout */
+  .controls { display:flex; gap:10px; align-items:center; flex-wrap:wrap; margin-top:8px; }
+  .controls select, .controls input[type=text] { padding:6px; border-radius:4px; border:1px solid #ccc; }
+
+  /* toggle button */
+  #toggleJson { position:absolute; top:8px; right:8px; background:#27ae60; color:white; border:none; padding:4px 8px; border-radius:4px; cursor:pointer; }
+
+  /* Print styles - only summary content */
+  @media print {
+    body * { visibility: hidden; }
+    #printableSummary, #printableSummary * { visibility: visible; }
+    #printableSummary { position: absolute; left: 0; top: 0; width:100%; }
+  }
+
+  /* ====== Tambahan untuk tabel sejajar ====== */
+  .tables-wrapper {
+    display: flex;
+    gap: 20px;            /* jarak antar tabel */
+    align-items: flex-start;
+  }
+
+  .table-box {
+    flex: 1;
+    min-width: 400px;     /* biar tabel tidak terlalu kecil */
+    background: #fff;
+    border-radius: 6px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+    padding: 10px;
+    overflow-x: auto;     /* scroll kalau tabel terlalu lebar */
+  }
+/* Responsive layout untuk tabel sejajar */
+@media (max-width: 900px) {
+  .tables-wrapper {
+    flex-direction: column;
+  }
+  .table-box {
+    min-width: unset;   /* biar ngikut lebar layar */
+    width: 100%;
+  }
+}
+</style>
+</head>
+<body>
+  <div class="navbar">
+    <a class="active" onclick="openMenu('menu1', this)">Marge</a>
+    <a onclick="openMenu('menu2', this)">List MP</a>
+    <a onclick="openMenu('menu3', this)">Order Issued</a>
+    <a onclick="openMenu('menu4', this)">Summary</a>
+  </div>
+
+  <div class="container">
+
+    <!-- MENU 1 -->
+    <div id="menu1" class="menu active">
+      <h2>Menu 1 : Merge</h2>
+      <div class="panel" id="panel-json" data-hidden="false">
+        <button id="toggleJson">⬆ Hide</button>
+        <div class="panel-content">
+          <p>Upload sampai 5 file JSON untuk digabung:</p>
+          <input type="file" id="json1" accept=".json"><br>
+          <input type="file" id="json2" accept=".json"><br>
+          <input type="file" id="json3" accept=".json"><br>
+          <input type="file" id="json4" accept=".json"><br>
+          <input type="file" id="json5" accept=".json"><br>
+          <div style="margin-top:8px;">
+            <button class="btn btn-primary" onclick="mergeJson()">Gabungkan</button>
+            <button class="btn btn-success" onclick="downloadJson()">Download JSON</button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Search input -->
+      <input type="text" id="searchInput" placeholder="Cari data..." oninput="filterTable(this.value)" style="margin: 10px 0; width: 100%; padding: 6px;">
+
+      <!-- Tabel hasil merge -->
+      <div id="tableJson"></div>
+    </div>
+
+
+    <!-- MENU 2 -->
+    <div id="menu2" class="menu" style="display:none;">
+      <h2>Menu 2 : List MP</h2>
+      <div class="panel">
+        <p>Upload file Excel untuk List MP.</p>
+        <input type="file" id="excelMP" accept=".xlsx,.xls">
+        <button class="btn btn-info" id="btnLoadMP">Load File</button>
+
+        <div class="controls" style="margin-top:10px;">
+          <label><b>Filter:</b></label>
+          <select id="filterKey">
+            <option value="">--Pilih Kolom--</option>
+            <option value="Order">Order</option>
+            <option value="Room">Room</option>
+            <option value="MAT">MAT</option>
+            <option value="Reman">Reman</option>
+            <option value="Action">Action</option>
+          </select>
+          <input type="text" id="filterValue" placeholder="Masukkan nilai filter...">
+          <button class="btn btn-primary" onclick="applyFilterMenu2()">Apply</button>
+          <button class="btn btn-outline" onclick="clearFilterMenu2()">Clear</button>
+          <button class="btn btn-success" id="btnLookupMP">Load (Lookup ke Menu 3)</button>
+        </div>
+      </div>
+      <div id="tableMP"></div>
+    </div>
+
+    <!-- MENU 3 -->
+    <div id="menu3" class="menu" style="display:none;">
+      <h2>Menu 3 : Order Issued</h2>
+      <div class="panel">
+        <p>Upload file Excel untuk Order Issued.</p>
+        <input type="file" id="excelOrder" accept=".xlsx,.xls">
+        <button class="btn btn-info" id="btnLoadOrder">Load File</button>
+      </div>
+      <div id="tableOrder"></div>
+    </div>
+
+<!-- MENU 4 -->
+<div id="menu4" class="menu" style="display:none;">
+  <h2>📊 Menu 4 : Summary</h2>
+  <div class="panel">
+    <button class="btn btn-primary" onclick="renderSummary()">🔄 Generate Summary</button>
+    <button class="btn btn-success" onclick="saveBudget()">💾 Save Budget (JSON)</button>
+    <button class="btn btn-info" onclick="loadBudget()">📂 Load Budget (JSON)</button>
+  </div>
+
+  <!-- Printable area -->
+<div id="printableSummary">
+  <div class="tables-wrapper">
+    <div class="table-box">
+      <h3>Cost RM Summary</h3>
+      <div id="summaryTable1"></div>
+    </div>
+    <div class="table-box">
+      <h3>Detail by Type</h3>
+      <div id="summaryTable2"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+/* ===== Navigation ===== */
+function openMenu(menuId, el){
+  document.querySelectorAll('.menu').forEach(m => m.style.display='none');
+  document.getElementById(menuId).style.display='block';
+  document.querySelectorAll('.navbar a').forEach(a => a.classList.remove('active'));
+  if(el) el.classList.add('active');
+}
+
+/* ===== Navigation ===== */
+function openMenu(menuId, el){
+  document.querySelectorAll('.menu').forEach(m => m.style.display='none');
+  document.getElementById(menuId).style.display='block';
+  document.querySelectorAll('.navbar a').forEach(a => a.classList.remove('active'));
+  if(el) el.classList.add('active');
+}
+
+/* ===== Globals ===== */
+let mergedData = [];
+let dataMenu2 = []; // original loaded List MP (full)
+let filteredMenu2 = []; // for display after filter
+let dataMenu3 = []; // Order Issued
+
+
+<!-- ===== Menu 1: JSON merge & toggle ===== -->
+document.getElementById('toggleJson').addEventListener('click', () => {
+  const panel = document.getElementById('panel-json');
+  const content = panel.querySelector('.panel-content');
+  const hidden = panel.getAttribute('data-hidden') === 'true';
+  if (hidden) {
+    content.style.display = 'block';
+    panel.setAttribute('data-hidden', 'false');
+    document.getElementById('toggleJson').textContent = '⬆ Hide';
+  } else {
+    content.style.display = 'none';
+    panel.setAttribute('data-hidden', 'true');
+    document.getElementById('toggleJson').textContent = '⬇ Show';
+  }
+});
+
+window.mergedData = [];
+let currentSort = { key: null, asc: true };
+
+async function mergeJson() {
+  const allData = [];
+
+  for (let i = 1; i <= 5; i++) {
+    const inp = document.getElementById('json' + i);
+    if (inp && inp.files && inp.files.length > 0) {
+      try {
+        const text = await inp.files[0].text();
+        const json = JSON.parse(text);
+        if (Array.isArray(json)) allData.push(...json);
+        else allData.push(json);
+      } catch (e) {
+        alert('File JSON ke-' + i + ' tidak valid!\n' + e.message);
+        return;
+      }
+    }
+  }
+
+  // Hilangkan duplikat berdasarkan isi JSON
+  const uniqueData = [];
+  const seen = new Set();
+
+  allData.forEach(item => {
+    const key = JSON.stringify(item);
+    if (!seen.has(key)) {
+      seen.add(key);
+      uniqueData.push(item);
+    }
+  });
+
+  window.mergedData = uniqueData;
+  renderTable(window.mergedData);
+}
+
+function renderTable(data) {
+  window.displayedData = data; // simpan data yang sedang ditampilkan
+  const container = document.getElementById('tableJson');
+  if (!data || data.length === 0) {
+    container.innerHTML = '<p>Tidak ada data untuk ditampilkan.</p>';
+    return;
+  }
+
+  const orderCount = {};
+  data.forEach(item => {
+    const order = item.Order || item.order;
+    if (order) {
+      orderCount[order] = (orderCount[order] || 0) + 1;
+    }
+  });
+
+  let html = '<table border="1" cellpadding="4" cellspacing="0"><thead><tr>';
+  for (const key in data[0]) {
+    html += `<th onclick="sortTable('${key}')">${key} ⬍</th>`;
+  }
+  html += '<th>Action</th>';
+  html += '</tr></thead><tbody>';
+
+  data.forEach((row, index) => {
+    const order = row.Order || row.order;
+    const isDuplicate = order && orderCount[order] > 1;
+    html += `<tr style="${isDuplicate ? 'background-color:#ffdddd;' : ''}">`;
+    for (const key in row) {
+      html += `<td>${row[key]}</td>`;
+    }
+    html += `<td><button onclick="deleteRow(${index})">Delete</button></td>`;
+    html += '</tr>';
+  });
+
+  html += '</tbody></table>';
+  container.innerHTML = html;
+}
+
+
+function deleteRow(index) {
+  const itemToDelete = window.displayedData[index];
+  const orderToDelete = itemToDelete.Order || itemToDelete.order;
+
+  const originalIndex = window.mergedData.findIndex(item => {
+    const order = item.Order || item.order;
+    return order === orderToDelete;
+  });
+
+  if (originalIndex !== -1 && confirm('Yakin ingin menghapus baris ini?')) {
+    window.mergedData.splice(originalIndex, 1);
+    renderTable(window.mergedData);
+  }
+}
+
+function downloadJson() {
+  if (!window.mergedData || window.mergedData.length === 0) {
+    alert('Tidak ada data untuk di-download');
+    return;
+  }
+
+  const blob = new Blob([JSON.stringify(window.mergedData, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = 'merged.json';
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function filterTable(keyword) {
+  keyword = keyword.toLowerCase();
+  const filtered = window.mergedData.filter(item => {
+    return Object.values(item).some(val =>
+      String(val).toLowerCase().includes(keyword)
+    );
+  });
+
+  renderTable(filtered);
+}
+
+function sortTable(key) {
+  if (!window.mergedData || window.mergedData.length === 0) return;
+
+  const asc = currentSort.key === key ? !currentSort.asc : true;
+  currentSort = { key, asc };
+
+  window.mergedData.sort((a, b) => {
+    const valA = a[key] ?? '';
+    const valB = b[key] ?? '';
+
+    // Coba parse angka jika bisa
+    const numA = parseFloat(valA);
+    const numB = parseFloat(valB);
+
+    if (!isNaN(numA) && !isNaN(numB)) {
+      return asc ? numA - numB : numB - numA;
+    }
+
+    return asc
+      ? String(valA).localeCompare(String(valB))
+      : String(valB).localeCompare(String(valA));
+  });
+
+  renderTable(window.mergedData);
+}
+
+
+/* ===== Generic render table (Menu 1/2/3) =====
+   options: { addAction: boolean } -> if addAction true, table will include 'Action' col if not present
+*/
+function renderTableGeneric(containerId, data, options={}) {
+  const container = document.getElementById(containerId);
+  container.innerHTML = '';
+  if(!data || data.length===0) return;
+
+  let keys = [...new Set(data.flatMap(r => Object.keys(r)))];
+  if(options.addAction && !keys.includes('Action')) keys.push('Action');
+
+  let table = document.createElement('table');
+  let thead = document.createElement('thead');
+  let trHead = document.createElement('tr');
+  keys.forEach(k => {
+    let th = document.createElement('th');
+    th.textContent = k;
+    trHead.appendChild(th);
+  });
+  thead.appendChild(trHead); table.appendChild(thead);
+
+  let tbody = document.createElement('tbody');
+  data.forEach(row => {
+    let tr = document.createElement('tr');
+    keys.forEach(k => {
+      let td = document.createElement('td');
+      let v = row[k];
+      // show numbers as is (no formatting here) — summary handles formatting
+      td.textContent = (v === undefined || v === null) ? '' : v;
+      tr.appendChild(td);
+    });
+    tbody.appendChild(tr);
+  });
+  table.appendChild(tbody);
+  container.appendChild(table);
+}
+
+/* ===== Excel reading helper ===== */
+function readExcelFile(file){
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.onload = e => {
+      const data = new Uint8Array(e.target.result);
+      const wb = XLSX.read(data, { type: 'array' });
+      const ws = wb.Sheets[wb.SheetNames[0]];
+      const json = XLSX.utils.sheet_to_json(ws, {defval: ''});
+      resolve(json);
+    };
+    reader.onerror = reject;
+    reader.readAsArrayBuffer(file);
+  });
+}
+
+/* ===== Menu 2: Load, Filter, Lookup ===== */
+document.getElementById('btnLoadMP').addEventListener('click', async () => {
+  const f = document.getElementById('excelMP').files[0];
+  if(!f) return alert('Pilih file Excel Menu 2 (List MP) dulu!');
+  dataMenu2 = await readExcelFile(f);
+  // ensure Action column
+  dataMenu2 = dataMenu2.map(r => ({ ...r, Action: r.Action || '' }));
+  filteredMenu2 = [...dataMenu2];
+  renderTableGeneric('tableMP', filteredMenu2, { addAction: true });
+});
+
+function applyFilterMenu2(){
+  const key = document.getElementById('filterKey').value;
+  const val = document.getElementById('filterValue').value.trim().toLowerCase();
+  if(!key || !val) { filteredMenu2 = [...dataMenu2]; renderTableGeneric('tableMP', filteredMenu2, { addAction:true }); return; }
+  filteredMenu2 = dataMenu2.filter(r => ((r[key]||'').toString().toLowerCase()).includes(val));
+  renderTableGeneric('tableMP', filteredMenu2, { addAction: true });
+}
+
+function clearFilterMenu2(){
+  document.getElementById('filterKey').value = '';
+  document.getElementById('filterValue').value = '';
+  filteredMenu2 = [...dataMenu2];
+  renderTableGeneric('tableMP', filteredMenu2, { addAction: true });
+}
+
+document.getElementById('btnLookupMP').addEventListener('click', () => {
+  if(!dataMenu2 || dataMenu2.length===0) return alert('Upload List MP (Menu 2) terlebih dahulu!');
+  if(!dataMenu3 || dataMenu3.length===0) return alert('Upload Order Issued (Menu 3) terlebih dahulu!');
+  const orderSet = new Set(dataMenu3.map(r => (r.Order||'').toString()));
+  // update dataMenu2's Action
+  dataMenu2 = dataMenu2.map(r => ({ ...r, Action: orderSet.has((r.Order||'').toString()) ? 'Done Action' : 'OS Action' }));
+  // apply same filter (so view updates)
+  applyFilterMenu2();
+});
+
+/* ===== Menu 3: Load Order Issued ===== */
+document.getElementById('btnLoadOrder').addEventListener('click', async () => {
+  const f = document.getElementById('excelOrder').files[0];
+  if(!f) return alert('Pilih file Excel Menu 3 (Order Issued) dulu!');
+  dataMenu3 = await readExcelFile(f);
+  renderTableGeneric('tableOrder', dataMenu3, { addAction:false });
+});
+
+/* ===== Summary (Menu 4) ===== */
+
+// ================= GLOBAL DATA =====================
+// Default Budget per CPH
+let budgets = {
+  "RM": 510122,
+  "PCR": 1755209,
+  "UCR": 109199,
+  "TYRE": 491506,
+  "GET-BBB": 122396,
+  "BACKLOG": 369298,
+  "External Job": 182656,
+  "Fluid": 454826,
+  "SSA": 216000,
+  "Other": 50000
+};
+
+// Manual budget (editable by user, can be saved/loaded as JSON)
+let budgetManual = { include: 0, exclude: 0 };
+
+// Data dari Menu 2 (harus diisi dari menu 2)
+window.dataMenu2 = window.dataMenu2 || [];
+
+
+// =============== MAIN RENDER =================
+function renderSummary() {
+  renderTable1();
+  renderTable2();
+}
+
+// =============== TABLE 1 =====================
+function renderTable1() {
+  const rows = ["RM","PCR","UCR","TYRE","GET-BBB","BACKLOG","External Job","Fluid","SSA","Other"];
+
+  let html = `<table class="table table-bordered table-sm"
+                style="font-size:12px; text-align:right; table-layout:fixed; width:100%;">
+    <thead style="background:#2c3e50; color:#fff;">
+      <tr>
+        <th style="text-align:left; width:160px; padding:6px">CPH</th>
+        <th style="width:100px; padding:6px">Budget</th>
+        <th style="width:120px; padding:6px">Include</th>
+        <th style="width:120px; padding:6px">Exclude</th>
+      </tr>
+    </thead>
+    <tbody>`;
+
+  let totalBudget = 0, totalInclude = 0, totalExclude = 0;
+
+  rows.forEach(r => {
+    const budgetVal = (budgets[r]) ? Number(budgets[r]) : 0;
+    let inc, exc;
+
+    if (["Fluid","SSA","Other"].includes(r)) {
+      inc = budgetVal;
+      exc = budgetVal;
+    } else {
+      inc = sumFromMenu2(r, "Include");
+      exc = sumFromMenu2(r, "Exclude");
+    }
+
+    totalBudget += budgetVal;
+    totalInclude += inc;
+    totalExclude += exc;
+
+    const incInline = inc > budgetVal ? 'background:#e74c3c;color:#fff;' : '';
+    const excInline = exc > budgetVal ? 'background:#e74c3c;color:#fff;' : '';
+
+    html += `<tr>
+      <td style="text-align:left; padding:6px">${r}</td>
+      <td title="Klik untuk ubah budget per-CPH" onclick="editBudget('${r}')" 
+          style="cursor:pointer; padding:6px; text-align:right">${formatNumber(budgetVal)}</td>
+      <td style="padding:6px; text-align:right; ${incInline}">${formatNumber(inc)}</td>
+      <td style="padding:6px; text-align:right; ${excInline}">${formatNumber(exc)}</td>
+    </tr>`;
+  });
+
+  // Total row
+  html += `<tr style="background:#d9edf7; font-weight:600;">
+    <td style="text-align:left; padding:6px">Total</td>
+    <td style="padding:6px; text-align:right">${formatNumber(totalBudget)}</td>
+    <td style="padding:6px; text-align:right">${formatNumber(totalInclude)}</td>
+    <td style="padding:6px; text-align:right">${formatNumber(totalExclude)}</td>
+  </tr>`;
+
+  // Budget manual row -> kosongkan kolom Budget
+  html += `<tr style="background:#fcf8e3;">
+    <td style="text-align:left; padding:6px"><b>Budget</b></td>
+    <td></td>
+    <td style="padding:6px; text-align:right">
+      <input id="manualIncludeInput" type="number" value="${budgetManual.include || ''}"
+             oninput="budgetManual.include = parseFloat(this.value)||0; renderTable1()"
+             style="width:110px; text-align:right; padding:4px;"/>
+    </td>
+    <td style="padding:6px; text-align:right">
+      <input id="manualExcludeInput" type="number" value="${budgetManual.exclude || ''}"
+             oninput="budgetManual.exclude = parseFloat(this.value)||0; renderTable1()"
+             style="width:110px; text-align:right; padding:4px;"/>
+    </td>
+  </tr>`;
+
+  // Varian = Budget manual - Total (per kolom)
+  const varInc = (budgetManual.include||0) - totalInclude;
+  const varExc = (budgetManual.exclude||0) - totalExclude;
+
+  const varIncStyle = varInc < 0 ? 'background:#e74c3c;color:#fff;' : (varInc > 0 ? 'background:#2ecc71;color:#fff;' : '');
+  const varExcStyle = varExc < 0 ? 'background:#e74c3c;color:#fff;' : (varExc > 0 ? 'background:#2ecc71;color:#fff;' : '');
+
+  html += `<tr>
+    <td style="text-align:left; padding:6px"><b>Varian</b></td>
+    <td></td>
+    <td style="padding:6px; text-align:right; ${varIncStyle}">${formatNumber(varInc)}</td>
+    <td style="padding:6px; text-align:right; ${varExcStyle}">${formatNumber(varExc)}</td>
+  </tr>`;
+
+  html += `</tbody></table>`;
+
+  document.getElementById("summaryTable1").innerHTML = html;
+}
+
+// =============== TABLE 2 =====================
+function renderTable2() {
+  let rows = ["RM","PCR","UCR","TYRE","GET-BBB","BACKLOG","External Job","Fluid","SSA","Other"];
+  let sections = [...new Set(dataMenu2.map(d => d.Section))]; // ambil Section unik
+
+  let html = `<table class="table table-bordered table-sm" style="font-size:13px; text-align:right">
+    <thead><tr>
+      <th style="text-align:left">CPH</th>`;
+  
+  // header section dinamis
+  sections.forEach(sec => {
+    html += `<th>${sec}</th>`;
+  });
+  html += `<th>Total</th></tr></thead><tbody>`;
+
+  let colTotals = Array(sections.length).fill(0);
+  let grandTotal = 0;
+
+  rows.forEach(r => {
+    let rowTotal = 0;
+    html += `<tr><td style="text-align:left">${r}</td>`;
+
+    sections.forEach((sec, idx) => {
+      let val = sumFromMenu2BySection(r, sec, "Exclude");
+      if (val > 0) {
+        html += `<td>${formatNumber(val)}</td>`;
+      } else {
+        html += `<td>-</td>`;
+      }
+      rowTotal += val;
+      colTotals[idx] += val;
+      grandTotal += val;
+    });
+
+    html += `<td><b>${rowTotal>0?formatNumber(rowTotal):"-"}</b></td></tr>`;
+  });
+
+  // total baris bawah
+  html += `<tr class="table-primary">
+    <td style="text-align:left"><b>Total</b></td>`;
+  colTotals.forEach(val => {
+    html += `<td><b>${val>0?formatNumber(val):"-"}</b></td>`;
+  });
+  html += `<td><b>${formatNumber(grandTotal)}</b></td></tr>`;
+
+  html += `</tbody></table>`;
+  document.getElementById("summaryTable2").innerHTML = html;
+}
+
+// =============== SAVE / LOAD JSON =====================
+function saveBudget() {
+  const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify({budgetManual, budgets}));
+  const dlAnchor = document.createElement('a');
+  dlAnchor.setAttribute("href", dataStr);
+  dlAnchor.setAttribute("download", "budget_manual.json");
+  dlAnchor.click();
+}
+
+function loadBudget() {
+  const input = document.createElement('input');
+  input.type = 'file';
+  input.accept = 'application/json';
+  input.onchange = e => {
+    const file = e.target.files[0];
+    const reader = new FileReader();
+    reader.onload = event => {
+      try {
+        const obj = JSON.parse(event.target.result);
+        if (obj.budgetManual) budgetManual = obj.budgetManual;
+        if (obj.budgets) budgets = obj.budgets;
+        renderSummary();
+      } catch (err) {
+        alert("File JSON tidak valid: " + err.message);
+      }
+    };
+    reader.readAsText(file);
+  };
+  input.click();
+}
+
+// =============== HELPER =====================
+function sumFromMenu2(cph, col){
+  return dataMenu2
+    .filter(d=>d.CPH===cph)
+    .reduce((a,b)=>a+(parseFloat(b[col])||0),0);
+}
+
+function sumFromMenu2BySection(cph, section, col){
+  return dataMenu2
+    .filter(d=>d.CPH===cph && d.Section===section)
+    .reduce((a,b)=>a+(parseFloat(b[col])||0),0);
+}
+
+function formatNumber(num){
+  return (num||0).toLocaleString('en-US');
+}
+
+
+</script>
+</body>
+</html>
