@@ -142,6 +142,7 @@
       <div id="tableOrder"></div>
     </div>
 
+
 <!-- MENU 4 -->
 <div id="menu4" class="menu" style="display:none;">
   <h2>📊 Menu 4 : Summary</h2>
@@ -152,15 +153,20 @@
   </div>
 
   <!-- Printable area -->
-<div id="printableSummary">
-  <div class="tables-wrapper">
-    <div class="table-box">
-      <h3>Cost RM Summary</h3>
-      <div id="summaryTable1"></div>
-    </div>
-    <div class="table-box">
-      <h3>Detail by Type</h3>
-      <div id="summaryTable2"></div>
+  <div id="printableSummary">
+    <div class="tables-wrapper">
+      <div class="table-box">
+        <h3>Cost RM Summary</h3>
+        <div id="summaryTable1"></div>
+      </div>
+      <div class="table-box">
+        <h3>Detail by Type (Exclude)</h3>
+        <div id="summaryTable2"></div>
+      </div>
+      <div class="table-box">
+        <h3>Detail by Type (Include)</h3>
+        <div id="summaryTable3"></div>
+      </div>
     </div>
   </div>
 </div>
@@ -474,6 +480,7 @@ window.dataMenu2 = window.dataMenu2 || [];
 function renderSummary() {
   renderTable1();
   renderTable2();
+  renderTable3();
 }
 
 // =============== TABLE 1 =====================
@@ -613,6 +620,76 @@ function renderTable2() {
   html += `</tbody></table>`;
   document.getElementById("summaryTable2").innerHTML = html;
 }
+
+
+// =============== TABLE 3 =====================
+
+function renderTable3() {
+  // Ambil semua MAT unik dari dataMenu2
+  const mats = [...new Set(dataMenu2.map(d => d.MAT))].filter(m => m);
+
+  // Tambahan manual SSA, Fluid, Other
+  const manualMats = ["SSA", "Fluid", "Other"];
+
+  let html = `<table class="table table-bordered table-sm" style="font-size:13px; text-align:right; width:100%">
+    <thead style="background:#2c3e50; color:#fff;">
+      <tr>
+        <th style="text-align:left; padding:6px">MAT</th>
+        <th style="padding:6px">Include</th>
+        <th style="padding:6px">Exclude</th>
+      </tr>
+    </thead>
+    <tbody>`;
+
+  let totalInclude = 0;
+  let totalExclude = 0;
+
+  // Loop semua MAT dari dataMenu2
+  mats.forEach(mat => {
+    const inc = sumByMAT(mat, "Include");
+    const exc = sumByMAT(mat, "Exclude");
+
+    totalInclude += inc;
+    totalExclude += exc;
+
+    html += `<tr>
+      <td style="text-align:left; padding:6px">${mat}</td>
+      <td style="padding:6px">${formatNumber(inc)}</td>
+      <td style="padding:6px">${formatNumber(exc)}</td>
+    </tr>`;
+  });
+
+  // Tambahan SSA, Fluid, Other dari budgets
+  manualMats.forEach(mat => {
+    const val = budgets[mat] || 0;
+    totalInclude += val;
+    totalExclude += val;
+
+    html += `<tr style="background:#f9f9f9;">
+      <td style="text-align:left; padding:6px">${mat}</td>
+      <td style="padding:6px">${formatNumber(val)}</td>
+      <td style="padding:6px">${formatNumber(val)}</td>
+    </tr>`;
+  });
+
+  // Total baris
+  html += `<tr style="background:#d9edf7; font-weight:bold;">
+    <td style="text-align:left; padding:6px">Total</td>
+    <td style="padding:6px">${formatNumber(totalInclude)}</td>
+    <td style="padding:6px">${formatNumber(totalExclude)}</td>
+  </tr>`;
+
+  html += `</tbody></table>`;
+  document.getElementById("summaryTable3").innerHTML = html;
+}
+
+// Helper function
+function sumByMAT(mat, col) {
+  return dataMenu2
+    .filter(d => d.MAT === mat)
+    .reduce((a, b) => a + (parseFloat(b[col]) || 0), 0);
+}
+
 
 // =============== SAVE / LOAD JSON =====================
 function saveBudget() {
